@@ -1,0 +1,173 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: solar-ai-assistant
+  
+  # MySQL数据库配置
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://172.16.1.225:3306/ai?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ai_user
+    password: Password!001
+    
+    # Druid连接池配置
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+      
+      # 监控配置
+      stat-view-servlet:
+        enabled: true
+        url-pattern: /druid/*
+        login-username: admin
+        login-password: admin
+      
+      filter:
+        stat:
+          enabled: true
+          log-slow-sql: true
+          slow-sql-millis: 1000
+  
+  # Spring AI配置
+  ai:
+    openai:
+      api-key: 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
+      base-url: https://api.openai.com
+      chat:
+        options:
+          model: gpt-3.5-turbo
+          temperature: 0.7
+          max-tokens: 2000
+      embedding:
+        options:
+          model: text-embedding-ada-002
+          dimensions: 1536
+    
+    # 阿里Qwen配置（推荐）
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY:your-dashscope-api-key}
+      chat:
+        options:
+          model: qwen-turbo
+          temperature: 0.7
+          max-tokens: 2000
+      embedding:
+        options:
+          model: text-embedding-v1
+          dimensions: 1536
+
+# MyBatis-Plus配置
+mybatis-plus:
+  # 配置扫描路径
+  mapper-locations: classpath*:mapper/**/*.xml
+  # 实体扫描，多个package用逗号或者分号分隔
+  type-aliases-package: com.solar.ai.entity
+  
+  # 全局配置
+  global-config:
+    # 数据库相关配置
+    db-config:
+      # 主键类型：AUTO-自增，ASSIGN_ID-雪花算法，ASSIGN_UUID-UUID
+      id-type: AUTO
+      # 字段策略：IGNORED-忽略，NOT_NULL-非空，NOT_EMPTY-非空且非空字符串
+      field-strategy: NOT_EMPTY
+      # 表名前缀
+      table-prefix: 
+      # 表名下划线转换
+      table-underline: true
+      # 大写命名
+      capital-mode: false
+      # 逻辑删除配置
+      logic-delete-field: is_deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+    
+    # 配置横幅
+    banner: false
+  
+  # 配置项
+  configuration:
+    # 是否开启自动驼峰命名规则映射
+    map-underscore-to-camel-case: true
+    # 开启二级缓存
+    cache-enabled: false
+    # 日志
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# 外部API配置
+solar:
+  api:
+    base-url: ${SOLAR_API_BASE_URL:http://your-solar-api-server}
+    timeout: 5000
+
+# 日志配置
+logging:
+  level:
+    com.solar.ai: DEBUG
+    com.solar.ai.mapper: DEBUG
+    org.springframework.ai: INFO
+    com.alibaba.druid: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{50} - %msg%n"
+
+# 管理端点配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,druid
+  endpoint:
+    health:
+      show-details: always
+
+---
+# 开发环境配置
+spring:
+  config:
+    activate:
+      on-profile: dev
+  
+  # H2数据库配置（开发环境备用）
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    com.solar.ai: DEBUG
+    com.solar.ai.mapper: DEBUG
+
+---
+# 生产环境配置
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+logging:
+  level:
+    com.solar.ai: INFO
+    root: WARN

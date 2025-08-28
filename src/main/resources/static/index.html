@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光伏数据AI分析助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .input-section {
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .result-section {
+            margin-top: 30px;
+        }
+        .answer {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #007bff;
+        }
+        .chart-container {
+            margin: 20px 0;
+            height: 400px;
+        }
+        .insights {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+        .recommendations {
+            background-color: #fff3cd;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌞 光伏数据AI分析助手</h1>
+            <p>用自然语言查询您的光伏数据，获得智能分析和可视化图表</p>
+        </div>
+
+        <div class="input-section">
+            <div class="form-group">
+                <label for="question">您的问题：</label>
+                <textarea id="question" placeholder="例如：显示最近一周的发电量趋势，或者分析哪个电站效率最高？"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="userId">用户ID：</label>
+                <input type="text" id="userId" value="user001" placeholder="请输入用户ID">
+            </div>
+            
+            <div class="form-group">
+                <label for="plantId">电站ID（可选）：</label>
+                <input type="text" id="plantId" placeholder="请输入电站ID，留空则查询所有电站">
+            </div>
+            
+            <div class="form-group">
+                <label for="timeRange">时间范围（可选）：</label>
+                <select id="timeRange">
+                    <option value="">请选择时间范围</option>
+                    <option value="today">今天</option>
+                    <option value="week">最近一周</option>
+                    <option value="month">最近一个月</option>
+                    <option value="quarter">最近一个季度</option>
+                    <option value="year">最近一年</option>
+                </select>
+            </div>
+            
+            <button onclick="analyze()" id="analyzeBtn">开始分析</button>
+        </div>
+
+        <div class="result-section" id="resultSection" style="display: none;">
+            <div class="loading" id="loading">正在分析中，请稍候...</div>
+            
+            <div id="answer" class="answer"></div>
+            
+            <div class="chart-container">
+                <canvas id="chartCanvas"></canvas>
+            </div>
+            
+            <div id="insights" class="insights"></div>
+            <div id="recommendations" class="recommendations"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentChart = null;
+
+        async function analyze() {
+            const question = document.getElementById('question').value;
+            const userId = document.getElementById('userId').value;
+            const plantId = document.getElementById('plantId').value;
+            const timeRange = document.getElementById('timeRange').value;
+
+            if (!question.trim()) {
+                alert('请输入您的问题');
+                return;
+            }
+
+            // 显示结果区域和加载状态
+            document.getElementById('resultSection').style.display = 'block';
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('analyzeBtn').disabled = true;
+
+            try {
+                const response = await fetch('/api/ai/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        userId: userId,
+                        plantId: plantId || null,
+                        timeRange: timeRange || null
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('分析请求失败');
+                }
+
+                const result = await response.json();
+                displayResult(result);
+
+            } catch (error) {
+                console.error('分析失败:', error);
+                document.getElementById('answer').innerHTML = '<p style="color: red;">分析失败: ' + error.message + '</p>';
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        function displayResult(result) {
+            // 显示回答
+            document.getElementById('answer').innerHTML = '<h3>分析结果：</h3><p>' + result.answer + '</p>';
+
+            // 显示洞察
+            if (result.insights) {
+                document.getElementById('insights').innerHTML = '<h4>🔍 数据洞察：</h4><p>' + result.insights + '</p>';
+            }
+
+            // 显示建议
+            if (result.recommendations && result.recommendations.length > 0) {
+                const recommendationsHtml = '<h4>💡 建议：</h4><ul>' + 
+                    result.recommendations.map(rec => '<li>' + rec + '</li>').join('') + '</ul>';
+                document.getElementById('recommendations').innerHTML = recommendationsHtml;
+            }
+
+            // 生成图表
+            if (result.chartData) {
+                generateChart(result.chartData, result.chartType);
+            }
+        }
+
+        function generateChart(chartDataStr, chartType) {
+            try {
+                const chartData = JSON.parse(chartDataStr);
+                
+                // 销毁现有图表
+                if (currentChart) {
+                    currentChart.destroy();
+                }
+
+                const ctx = document.getElementById('chartCanvas').getContext('2d');
+                
+                currentChart = new Chart(ctx, {
+                    type: chartType || 'line',
+                    data: chartData.chartData || {
+                        labels: ['暂无数据'],
+                        datasets: [{
+                            label: '数据',
+                            data: [0],
+                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: chartData.options?.title || '数据图表'
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: chartData.options?.yAxis || '数值'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: chartData.options?.xAxis || '类别'
+                                }
+                            }
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error('图表生成失败:', error);
+                document.getElementById('chartCanvas').innerHTML = '<p style="color: red;">图表生成失败</p>';
+            }
+        }
+
+        // 示例问题
+        document.getElementById('question').addEventListener('focus', function() {
+            if (!this.value) {
+                this.placeholder = '例如：显示最近一周的发电量趋势，或者分析哪个电站效率最高？';
+            }
+        });
+    </script>
+</body>
+</html>
